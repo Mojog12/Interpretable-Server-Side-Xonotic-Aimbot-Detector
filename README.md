@@ -4,7 +4,7 @@ aimlog_analyze.py is a command line utility that analyzes the logs produced by t
 
 Designed for InstaGib Deathmatch, has not been tested in other gamemodes.
 
-Logs have been anonymized to hide the original usernames.
+Logs have been anonymized to hide the original usernames. Uploaded into 2 parts due to file size limits. To properly use run_all.sh to analyze all files at once, unzip both archives into one directory. You may need to modify the file paths for run_all.sh.
 
 Feel free to modify this program, it has many limitations currently.
 

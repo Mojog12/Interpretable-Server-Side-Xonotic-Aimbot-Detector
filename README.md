@@ -6,4 +6,6 @@ Designed for InstaGib Deathmatch, has not been tested in other gamemodes.
 
 Logs have been anonymized to hide the original usernames.
 
+Feel free to modify this program, it has many limitations currently.
+
 AI Disclosure: Claude Sonnet 5.5 was used for the scripts.

@@ -1,0 +1,79 @@
+--- a/anticheat.qc	2026-10-30 13:09:44.605745683 -0700
++++ e/anticheat.qc	2026-11-03 14:22:14.407614279 -0800
+@@ -64,10 +64,68 @@
+ 		// returns 0 for: -1, -sqrt(0.5), 0 (angles that commonly happen with kbd)
+ }
+ 
++// ---- per-tick logging for external analysis; enable with "sv_anticheat_log 1" ----
++// Appends one row per player per physics tick to <userdir>/data/anticheat_ticks.csv:
++// servertime,playerid,bot,pitch,yaw,ox,oy,oz,vx,vy,vz,eye_z,health,fire,team,latency,fixangle_recent,frametime,mx,my,name
++// fixangle_recent=1 marks ticks where the server forced the player's angles; exclude them from snap analysis.
++// Roughly 150 bytes/row, so about 30 MB per player-hour at 60 ticks/s.
++float autocvar_sv_anticheat_log = 0;
++float anticheat_log_fh = -1;
++
++void anticheat_log_tick(entity this)
++{
++	if(!autocvar_sv_anticheat_log)
++		return;
++	if(!IS_PLAYER(this)) // skip spectators
++		return;
++
++	if(anticheat_log_fh < 0)
++	{
++		anticheat_log_fh = fopen("anticheat_ticks.csv", FILE_APPEND);
++		if(anticheat_log_fh < 0)
++		{
++			LOG_INFO("anticheat_log: fopen FAILED for anticheat_ticks.csv");
++			return;
++		}
++		LOG_INFO("anticheat_log: opened anticheat_ticks.csv for appending");
++	}
++
++	// builtins take at most 8 arguments, so the row is written in pieces
++	fputs(anticheat_log_fh, sprintf("%.4f,%d,%d,%.4f,%.4f,",
++		servertime, this.playerid, (IS_BOT_CLIENT(this) ? 1 : 0),
++		this.v_angle.x, this.v_angle.y));
++	fputs(anticheat_log_fh, sprintf("%.3f,%.3f,%.3f,%.1f,%.1f,%.1f,%.1f,",
++		this.origin.x, this.origin.y, this.origin.z,
++		this.velocity.x, this.velocity.y, this.velocity.z,
++		this.view_ofs.z));
++	fputs(anticheat_log_fh, sprintf("%d,%d,%d,%.4f,%d,%.4f,",
++		this.health, (PHYS_INPUT_BUTTON_ATCK(this) ? 1 : 0), this.team,
++		ANTILAG_LATENCY(this),
++		((time <= CS(this).anticheat_fixangle_endtime) ? 1 : 0),
++		frametime));
++	fputs(anticheat_log_fh, sprintf("%.1f,%.1f,",
++		CS(this).movement.x, CS(this).movement.y));
++	// full player name, kept raw (colour codes like ^1 are removed later by the analyzer). It is quoted
++	// and any double quote is doubled, so commas or quotes in a name cannot break the row.
++	fputs(anticheat_log_fh, strcat("\"", strreplace("\"", "\"\"", strreplace("\n", " ", this.netname)), "\"\n"));
++}
++
++// closing once per server frame flushes the data to disk
++void anticheat_log_flush()
++{
++	if(anticheat_log_fh >= 0)
++	{
++		fclose(anticheat_log_fh);
++		anticheat_log_fh = -1;
++	}
++}
++
+ void anticheat_physics(entity this)
+ {
+ 	float f;
+ 
++	anticheat_log_tick(this);
++
+ 	// div0_evade -> SPECTATORS
+ 	makevectors(this.v_angle);
+ 	if(CS(this).anticheat_div0_evade_offset == 0)
+@@ -251,6 +309,7 @@
+ {
+ 	FOREACH_CLIENT(it.fixangle, anticheat_fixangle(it));
+ 	anticheat_div0_evade_evasion_delta += frametime * (0.5 + random());
++	anticheat_log_flush();
+ }
+ 
+ void anticheat_init(entity this)
